@@ -3,7 +3,7 @@ import { browseUrl } from "./agrovoc";
 import { AnnotatedText } from "./AnnotatedText";
 import { byPosition, type Concept, type Doc, remapAnnotations, type Span, toCsv } from "./annotations";
 import { ConceptSearch } from "./ConceptSearch";
-import { DOCS_KEY, fromJson, loadDocs, newDoc, parseDocs, saveDocs, toJson } from "./storage";
+import { DOCS_KEY, fromJson, loadDocs, newDoc, parseDocs, saveDocs, toJson, toMinimalJson } from "./storage";
 
 function download(name: string, type: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -107,6 +107,9 @@ export function App() {
         <button onClick={remove}>Delete</button>
         <span className="spacer" />
         <button onClick={() => download(`${doc.title}.json`, "application/json", toJson(doc))}>Export JSON</button>
+        <button onClick={() => download(`${doc.title}.minimal.json`, "application/json", toMinimalJson(doc))}>
+          Export minimal JSON
+        </button>
         {/* The byte order mark makes Excel read the file as UTF-8. */}
         <button onClick={() => download(`${doc.title}.csv`, "text/csv", "﻿" + toCsv(doc))}>Export CSV</button>
         <input

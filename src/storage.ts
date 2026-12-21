@@ -1,4 +1,4 @@
-import type { Annotation, Doc } from "./annotations";
+import { type Annotation, byPosition, type Doc } from "./annotations";
 
 export const DOCS_KEY = "agrovoc-annotator.docs";
 
@@ -25,6 +25,19 @@ export const saveDocs = (docs: Doc[]) => localStorage.setItem(DOCS_KEY, JSON.str
 export function toJson({ title, text, annotations }: Doc): string {
   const withQuote = annotations.map((a) => ({ ...a, text: text.slice(a.start, a.end) }));
   return JSON.stringify({ title, text, annotations: withQuote }, null, 2);
+}
+
+/** One entry per concept and marked text, in order of first occurrence. Has no offsets, so it cannot be imported. */
+export function toMinimalJson({ id, text, annotations }: Doc): string {
+  const concepts = new Map<string, { uri: string; label: string; count: number; text: string }>();
+  for (const a of [...annotations].sort(byPosition)) {
+    const marked = text.slice(a.start, a.end);
+    const key = JSON.stringify([a.concept.uri, marked]);
+    const entry = concepts.get(key);
+    if (entry) entry.count++;
+    else concepts.set(key, { uri: a.concept.uri, label: a.concept.label, count: 1, text: marked });
+  }
+  return JSON.stringify({ id, text, concepts: [...concepts.values()] }, null, 2);
 }
 
 /** Reads a file written by toJson. Throws if it is malformed or offsets do not fit the text. */

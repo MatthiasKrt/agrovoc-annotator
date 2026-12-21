@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type Annotation, remapAnnotations, segmentText, toCsv, trimSpan } from "./annotations";
-import { fromJson, newDoc, toJson } from "./storage";
+import { fromJson, newDoc, toJson, toMinimalJson } from "./storage";
 
 const text = "Maize and winter wheat grow here";
 const ann = (id: string, quote: string, source = text): Annotation => {
@@ -56,6 +56,20 @@ describe("export", () => {
   it("round-trips JSON", () => {
     const back = fromJson(toJson(newDoc("t", text, [ann("a", "Maize")])));
     expect(back).toMatchObject({ title: "t", text, annotations: [{ start: 0, end: 5, concept: { uri: "http://x/a" } }] });
+  });
+  it("counts concepts per marked text in minimal JSON", () => {
+    const source = "maize, corn, maize";
+    const concept = { uri: "http://x/m", label: "maize", lang: "en" };
+    const at = (id: string, start: number, end: number): Annotation => ({ id, start, end, concept });
+    const doc = newDoc("t", source, [at("3", 13, 18), at("2", 7, 11), at("1", 0, 5)]);
+    expect(JSON.parse(toMinimalJson(doc))).toEqual({
+      id: doc.id,
+      text: source,
+      concepts: [
+        { uri: "http://x/m", label: "maize", count: 2, text: "maize" },
+        { uri: "http://x/m", label: "maize", count: 1, text: "corn" },
+      ],
+    });
   });
   it("adjusts offsets when importing Windows line breaks", () => {
     const source = "one\r\ntwo";

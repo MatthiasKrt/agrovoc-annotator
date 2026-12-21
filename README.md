@@ -36,9 +36,25 @@ Documents are saved automatically in the browser's local storage. They exist onl
 | Format | Content |
 | --- | --- |
 | JSON | Title, text and annotations. Can be opened in the app again. |
+| Minimal JSON | Text and concepts with counts, without positions. Cannot be opened in the app again. |
 | CSV | One row per annotation: `start`, `end`, `text`, `uri`, `label`, `lang` |
 
-An annotation in the JSON export:
+A minimal JSON export:
+
+```json
+{
+  "id": "b1d7a0de-5a0f-4c5e-8f43-0c1f5f6f2f9e",
+  "text": "Farmers grow maize. Maize needs water, and maize needs sun.",
+  "concepts": [
+    { "uri": "http://aims.fao.org/aos/agrovoc/c_12332", "label": "maize", "count": 2, "text": "maize" },
+    { "uri": "http://aims.fao.org/aos/agrovoc/c_12332", "label": "maize", "count": 1, "text": "Maize" }
+  ]
+}
+```
+
+`id` identifies the document in the app. `count` is the number of annotations with the same concept and exactly the same marked text (`text`); occurrences that are not annotated are not counted.
+
+An annotation in the full JSON export:
 
 ```json
 {
