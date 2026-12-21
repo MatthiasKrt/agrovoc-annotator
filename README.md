@@ -116,6 +116,32 @@ An annotation in the full JSON export:
 
 `start` is the position of the first character, counted from 0, and `end` is the position after the last one. Positions are UTF-16 code units, as in JavaScript. In languages that count differently, such as Python, they are off after characters like emoji.
 
+## Deployment with Docker
+
+The image contains the built app and an nginx web server that listens on port 8080 inside the container.
+
+```
+docker build -t agrovoc-annotator .
+docker run -d --name agrovoc-annotator --restart unless-stopped -p 8080:8080 agrovoc-annotator
+```
+
+The app is then available at http://localhost:8080. To use a different port, change the first number, for example `-p 80:8080`.
+
+To update after changing the code, build the image again and replace the container:
+
+```
+docker build -t agrovoc-annotator .
+docker rm -f agrovoc-annotator
+docker run -d --name agrovoc-annotator --restart unless-stopped -p 8080:8080 agrovoc-annotator
+```
+
+Good to know:
+
+- **Data:** The container stores nothing, so it needs no volume. All documents stay in the browser of each user, and users do not see each other's work. Replacing the container does not affect them.
+- **Address:** Browsers keep the data separately for each address. If the host name, port or protocol changes, saved documents no longer appear. Export them before and open them at the new address.
+- **Access:** The app has no login. Everyone who can reach the address can use it. On a public server, put a reverse proxy with HTTPS in front of it, and add a login there if needed.
+- **Network:** The AGROVOC search runs in the user's browser, so that browser needs access to `agrovoc.fao.org`. The container itself does not.
+
 ## Development
 
 | Command | Purpose |

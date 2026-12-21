@@ -1,5 +1,6 @@
 import type { Annotation, Concept, Doc } from "./annotations";
 import { AppError } from "./i18n/errors";
+import { uuid } from "./uuid";
 
 /** A concept the user created because AGROVOC lacks it. Relations may point to AGROVOC or own concepts. */
 export interface OwnConcept extends Concept {
@@ -14,7 +15,7 @@ const URI_PREFIX = "urn:uuid:";
 export const isOwn = (c: Concept) => c.uri.startsWith(URI_PREFIX);
 
 export function newOwnConcept(label: string, lang: string): OwnConcept {
-  return { uri: URI_PREFIX + crypto.randomUUID(), label, lang, description: "", broader: [], narrower: [] };
+  return { uri: URI_PREFIX + uuid(), label, lang, description: "", broader: [], narrower: [] };
 }
 
 export function parseConcepts(json: string | null): OwnConcept[] {

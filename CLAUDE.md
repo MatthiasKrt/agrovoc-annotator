@@ -14,6 +14,8 @@ Single-user web app for linking passages of a text to AGROVOC concept URIs. Vite
 
 There is no linter.
 
+`Dockerfile` builds the app and serves it with nginx (`nginx.conf`) on port 8080. It may be served over plain HTTP, where browsers disable APIs that need a secure context, such as `crypto.randomUUID`; use `uuid()` instead.
+
 ## Architecture
 
 - `App.tsx` owns all state (documents, pending selection, active annotation) and saves the documents to `localStorage` on every change. It listens to `storage` events so that several open tabs do not overwrite each other.

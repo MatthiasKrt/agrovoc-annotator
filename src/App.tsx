@@ -25,6 +25,7 @@ import {
 } from "./ownConcepts";
 import { DOCS_KEY, fromJson, loadDocs, newDoc, parseDocs, saveDocs, toJson, toMinimalJson } from "./storage";
 import { UiLanguageMenu } from "./UiLanguageMenu";
+import { uuid } from "./uuid";
 
 function download(name: string, type: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -173,7 +174,7 @@ export function App() {
     const existing = doc.annotations.find(
       (a) => a.start === pending.start && a.end === pending.end && a.concept.uri === concept.uri,
     );
-    const id = existing?.id ?? crypto.randomUUID();
+    const id = existing?.id ?? uuid();
     if (!existing) update((d) => ({ ...d, annotations: [...d.annotations, { id, ...pending, concept }] }));
     setActiveId(id);
     setPending(null);

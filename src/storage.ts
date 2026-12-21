@@ -1,6 +1,7 @@
 import { type Annotation, byPosition, type Doc } from "./annotations";
 import { AppError } from "./i18n/errors";
 import { isConceptUri, type OwnConcept, usedConcepts } from "./ownConcepts";
+import { uuid } from "./uuid";
 
 export const DOCS_KEY = "agrovoc-annotator.docs";
 
@@ -8,7 +9,7 @@ export const DOCS_KEY = "agrovoc-annotator.docs";
 const normalize = (text: string) => text.replace(/\r\n?/g, "\n");
 
 export function newDoc(title = "", text = "", annotations: Annotation[] = []): Doc {
-  return { id: crypto.randomUUID(), title, text: normalize(text), annotations };
+  return { id: uuid(), title, text: normalize(text), annotations };
 }
 
 export function parseDocs(json: string | null): Doc[] {
@@ -68,7 +69,7 @@ export function docFromData(data: any): Doc {
     if (!valid) throw new AppError((r) => r.invalidAnnotation);
     const { uri, label, lang } = a.concept;
     return {
-      id: crypto.randomUUID(),
+      id: uuid(),
       start: offset(a.start),
       end: offset(a.end),
       concept: { uri, label: String(label ?? uri), lang: String(lang ?? "") },
