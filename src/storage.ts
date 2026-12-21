@@ -1,4 +1,5 @@
 import { type Annotation, byPosition, type Doc } from "./annotations";
+import { isConceptUri, type OwnConcept, usedConcepts } from "./ownConcepts";
 
 export const DOCS_KEY = "agrovoc-annotator.docs";
 
@@ -22,12 +23,15 @@ export function parseDocs(json: string | null): Doc[] {
 export const loadDocs = () => parseDocs(localStorage.getItem(DOCS_KEY));
 export const saveDocs = (docs: Doc[]) => localStorage.setItem(DOCS_KEY, JSON.stringify(docs));
 
-export function toData({ sourceId, title, text, annotations, done }: Doc) {
+/** Includes the own concepts that the document uses, so that the export is complete. */
+export function toData(doc: Doc, concepts: OwnConcept[] = []) {
+  const { sourceId, title, text, annotations, done } = doc;
+  const used = usedConcepts(doc, concepts);
   const withQuote = annotations.map((a) => ({ ...a, text: text.slice(a.start, a.end) }));
-  return { id: sourceId, title, text, done, annotations: withQuote };
+  return { id: sourceId, title, text, done, annotations: withQuote, ownConcepts: used.length > 0 ? used : undefined };
 }
 
-export const toJson = (doc: Doc) => JSON.stringify(toData(doc), null, 2);
+export const toJson = (doc: Doc, concepts?: OwnConcept[]) => JSON.stringify(toData(doc, concepts), null, 2);
 
 /** One entry per concept and marked text, in order of first occurrence. Has no offsets, so it cannot be imported. */
 export function minimalData({ id, sourceId, text, annotations }: Doc) {
@@ -59,7 +63,7 @@ export function docFromData(data: any): Doc {
       a.start >= 0 &&
       a.start < a.end &&
       a.end <= data.text.length &&
-      /^https?:\/\//.test(a.concept?.uri);
+      isConceptUri(a.concept?.uri);
     if (!valid) throw new Error("the file contains an invalid annotation");
     const { uri, label, lang } = a.concept;
     return {

@@ -2,9 +2,25 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { browseUrl } from "./agrovoc";
 import { AnnotatedText } from "./AnnotatedText";
 import { byPosition, type Concept, type Doc, remapAnnotations, type Span, toCsv } from "./annotations";
+import { ConceptForm } from "./ConceptForm";
 import { ConceptSearch } from "./ConceptSearch";
 import { ListBar } from "./ListBar";
 import { decode, listToJson, listToMinimalJson, parseList, uniqueListName } from "./lists";
+import {
+  CONCEPTS_KEY,
+  conceptsFromData,
+  conceptsToJson,
+  isOwn,
+  loadConcepts,
+  mergeConcepts,
+  newOwnConcept,
+  type OwnConcept,
+  parseConcepts,
+  putConcept,
+  refreshAnnotations,
+  removeConcept,
+  saveConcepts,
+} from "./ownConcepts";
 import { DOCS_KEY, fromJson, loadDocs, newDoc, parseDocs, saveDocs, toJson, toMinimalJson } from "./storage";
 
 function download(name: string, type: string, content: string) {
@@ -22,6 +38,9 @@ const docOption = (d: Doc) => (
 
 export function App() {
   const [docs, setDocs] = useState<Doc[]>(loadDocs);
+  const [concepts, setConcepts] = useState<OwnConcept[]>(loadConcepts);
+  /** The own concept open in the form, new or existing. */
+  const [draft, setDraft] = useState<OwnConcept | null>(null);
   const [docId, setDocId] = useState(docs[0].id);
   const [editing, setEditing] = useState(docs[0].text === "");
   const [pending, setPending] = useState<Span | null>(null);
@@ -37,14 +56,16 @@ export function App() {
   useEffect(() => {
     try {
       saveDocs(docs);
+      saveConcepts(concepts);
     } catch {
       setError("Could not save: browser storage is full or blocked. Export your work as JSON.");
     }
-  }, [docs]);
+  }, [docs, concepts]);
 
   // Adopt changes from other tabs, which would otherwise be overwritten by the next save here.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
+      if (e.key === CONCEPTS_KEY) setConcepts(parseConcepts(e.newValue));
       if (e.key !== DOCS_KEY) return;
       setPending(null);
       setDocs(parseDocs(e.newValue));
@@ -95,7 +116,7 @@ export function App() {
         throw new Error("choose either one JSON or CSV file, or only text files");
       }
       const contents = await Promise.all(files.map(async (f) => decode(await f.arrayBuffer())));
-      const { docs: added, skipped } = format
+      const { docs: added, concepts: imported, skipped } = format
         ? parseList(contents[0], format)
         : parseList(
             JSON.stringify(files.map((f, i) => ({ id: f.name, title: f.name.replace(/\.[^.]+$/, ""), text: contents[i] }))),
@@ -103,12 +124,15 @@ export function App() {
           );
       const stored = loadDocs();
       const name = uniqueListName(format ? files[0].name.replace(/\.[^.]+$/, "") : "Text files", stored);
-      const docsInList = added.map((d) => ({ ...d, list: name }));
+      const merged = mergeConcepts(concepts, imported);
+      const docsInList = added.map((d) => ({ ...refreshAnnotations(d, merged), list: name }));
       try {
+        saveConcepts(merged);
         saveDocs([...stored, ...docsInList]);
       } catch {
         throw new Error("it does not fit into the browser storage. Split it, or delete finished lists first");
       }
+      setConcepts(merged);
       setDocs((all) => [...all, ...docsInList]);
       show(docsInList.find((d) => !d.done) ?? docsInList[0]);
       setNotice(
@@ -122,9 +146,22 @@ export function App() {
 
   const openFile = async (file: File) => {
     setError(null);
+    setNotice(null);
     try {
       const content = await file.text();
-      add(/\.json$/i.test(file.name) ? fromJson(content) : newDoc(file.name.replace(/\.[^.]+$/, ""), content));
+      if (!/\.json$/i.test(file.name)) {
+        add(newDoc(file.name.replace(/\.[^.]+$/, ""), content));
+        return;
+      }
+      const data = JSON.parse(content);
+      const merged = mergeConcepts(concepts, conceptsFromData(data));
+      if (Array.isArray(data?.ownConcepts) && data.text === undefined) {
+        const count = merged.length - concepts.length;
+        setNotice(`Added ${count} own concept${count === 1 ? "" : "s"}. Concepts you already had were not changed.`);
+      } else {
+        add(refreshAnnotations(fromJson(content), merged));
+      }
+      setConcepts(merged);
     } catch (e) {
       setError(`Could not open ${file.name}: ${(e as Error).message}`);
     }
@@ -141,11 +178,30 @@ export function App() {
     setPending(null);
   };
 
+  const saveDraft = (concept: OwnConcept) => {
+    const next = putConcept(concepts, concept);
+    const isNew = next.length > concepts.length;
+    setConcepts(next);
+    setDraft(null);
+    if (isNew) link({ uri: concept.uri, label: concept.label, lang: concept.lang });
+    else setDocs((all) => all.map((d) => refreshAnnotations(d, next)));
+  };
+
+  const deleteConcept = ({ uri, label }: OwnConcept) => {
+    const uses = docs.flatMap((d) => d.annotations).filter((a) => a.concept.uri === uri).length;
+    const consequence = uses > 0 ? ` This also removes ${uses} annotation${uses === 1 ? "" : "s"} in your texts.` : "";
+    if (!confirm(`Delete the own concept “${label}”?${consequence}`)) return;
+    setConcepts(removeConcept(concepts, uri));
+    setDocs((all) => all.map((d) => ({ ...d, annotations: d.annotations.filter((a) => a.concept.uri !== uri) })));
+    setDraft(null);
+  };
+
   const onSelect = useCallback((span: Span | null) => {
     setPending(span);
     if (span) setActiveId(null);
   }, []);
 
+  const selectedText = pending && doc.text.slice(pending.start, pending.end);
   const sorted = [...doc.annotations].sort(byPosition);
 
   return (
@@ -163,7 +219,7 @@ export function App() {
         <button onClick={() => listInput.current?.click()}>Import list…</button>
         <button onClick={remove}>Delete</button>
         <span className="spacer" />
-        <button onClick={() => download(`${doc.title}.json`, "application/json", toJson(doc))}>Export JSON</button>
+        <button onClick={() => download(`${doc.title}.json`, "application/json", toJson(doc, concepts))}>Export JSON</button>
         <button onClick={() => download(`${doc.title}.minimal.json`, "application/json", toMinimalJson(doc))}>
           Export minimal JSON
         </button>
@@ -210,7 +266,7 @@ export function App() {
           current={doc}
           onShow={show}
           onDone={(done) => update((d) => ({ ...d, done }))}
-          onExport={() => download(`${doc.list}.json`, "application/json", listToJson(list))}
+          onExport={() => download(`${doc.list}.json`, "application/json", listToJson(list, concepts))}
           onExportMinimal={() => download(`${doc.list}.minimal.json`, "application/json", listToMinimalJson(list))}
           onDelete={removeList}
         />
@@ -258,11 +314,24 @@ export function App() {
           )}
         </article>
         <aside>
-          <ConceptSearch
-            selectedText={pending && doc.text.slice(pending.start, pending.end)}
-            selectionKey={pending ? `${doc.id}:${pending.start}-${pending.end}` : ""}
-            onLink={link}
-          />
+          {draft ? (
+            <ConceptForm
+              key={draft.uri}
+              initial={draft}
+              concepts={concepts}
+              selectedText={selectedText}
+              onSave={saveDraft}
+              onCancel={() => setDraft(null)}
+            />
+          ) : (
+            <ConceptSearch
+              selectedText={selectedText}
+              selectionKey={pending ? `${doc.id}:${pending.start}-${pending.end}` : ""}
+              concepts={concepts}
+              onLink={link}
+              onCreate={(label, lang) => setDraft(newOwnConcept(label, lang))}
+            />
+          )}
           <section>
             <h2>Annotations ({sorted.length})</h2>
             <ul className="annotations">
@@ -270,9 +339,13 @@ export function App() {
                 <li key={a.id} className={a.id === activeId ? "active" : ""} onClick={() => setActiveId(a.id)}>
                   <div>
                     <q>{doc.text.slice(a.start, a.end)}</q> → <strong>{a.concept.label}</strong>
-                    <a className="uri" href={browseUrl(a.concept)} target="_blank" rel="noreferrer">
-                      {a.concept.uri}
-                    </a>
+                    {isOwn(a.concept) ? (
+                      <> <span className="badge">Own concept</span></>
+                    ) : (
+                      <a className="uri" href={browseUrl(a.concept)} target="_blank" rel="noreferrer">
+                        {a.concept.uri}
+                      </a>
+                    )}
                   </div>
                   <button
                     aria-label={`Remove annotation ${a.concept.label}`}
@@ -284,6 +357,28 @@ export function App() {
               ))}
             </ul>
           </section>
+          {concepts.length > 0 && (
+            <details className="own">
+              <summary>Own concepts ({concepts.length})</summary>
+              <ul>
+                {concepts.map((c) => (
+                  <li key={c.uri}>
+                    <div>
+                      <strong>{c.label}</strong>
+                      {c.description && <small>{c.description}</small>}
+                      {c.broader.length > 0 && <small>Broader: {c.broader.map((r) => r.label).join(", ")}</small>}
+                      {c.narrower.length > 0 && <small>Narrower: {c.narrower.map((r) => r.label).join(", ")}</small>}
+                    </div>
+                    <button aria-label={`Edit ${c.label}`} onClick={() => setDraft(c)}>Edit</button>
+                    <button aria-label={`Delete ${c.label}`} onClick={() => deleteConcept(c)}>✕</button>
+                  </li>
+                ))}
+              </ul>
+              <button onClick={() => download("own-concepts.json", "application/json", conceptsToJson(concepts))}>
+                Export own concepts
+              </button>
+            </details>
+          )}
         </aside>
       </main>
     </>

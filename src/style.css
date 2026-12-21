@@ -58,7 +58,7 @@ aside { border-left: 1px solid var(--line); background: var(--panel); padding: 1
 .row > select { max-width: 8rem; }
 .title { font-weight: 600; }
 
-.text, textarea {
+.text, article textarea {
   flex: 1;
   min-height: 12rem;
   overflow-y: auto;
@@ -98,6 +98,29 @@ mark.pending { background: var(--pending); }
   cursor: pointer;
 }
 .annotations li.active { background: var(--annotated); }
+.badge { padding: 0 0.4rem; border: 1px solid var(--accent); border-radius: 6px; color: var(--accent); font-size: 0.8rem; }
+.concept-form { display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 1.25rem; }
+.concept-form textarea {
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: inherit;
+  resize: vertical;
+}
+fieldset { min-width: 0; margin: 0.4rem 0; padding: 0.5rem 0.75rem 0.75rem; border: 1px solid var(--line); border-radius: 6px; }
+fieldset input { width: 100%; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.5rem; }
+.chips li { padding-left: 0.6rem; border-radius: 6px; background: var(--annotated); }
+.chips button { border: 0; background: none; }
+.choices { max-height: 14rem; margin-top: 0.4rem; overflow-y: auto; }
+.choices li { display: flex; border-bottom: 1px solid var(--line); }
+.own { margin-top: 1.25rem; }
+.own summary { font-weight: 600; cursor: pointer; }
+.own ul { margin-bottom: 0.75rem; }
+.own li { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.5rem; border-bottom: 1px solid var(--line); }
+.own li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.own small { display: block; color: var(--muted); }
 .hint { color: var(--muted); }
 .error { color: var(--error); }
 .banner { margin: 0; padding: 0.5rem 1rem; }

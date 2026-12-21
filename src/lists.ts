@@ -1,8 +1,11 @@
 import type { Doc } from "./annotations";
+import { conceptsFromData, type OwnConcept } from "./ownConcepts";
 import { docFromData, minimalData, newDoc, toData } from "./storage";
 
 export interface ImportedList {
   docs: Doc[];
+  /** Own concepts used in the list; may contain duplicates. */
+  concepts: OwnConcept[];
   /** Number of entries left out because they contain no text. */
   skipped: number;
 }
@@ -71,7 +74,7 @@ export function parseList(content: string, format: "json" | "csv"): ImportedList
   if (!Array.isArray(items)) throw new Error("the file does not contain a JSON array");
   const docs = items.map((item, i) => toDoc(item, i + 1)).filter((d) => d !== null);
   if (docs.length === 0) throw new Error("the list contains no texts");
-  return { docs, skipped: items.length - docs.length };
+  return { docs, concepts: items.flatMap(conceptsFromData), skipped: items.length - docs.length };
 }
 
 /** Appends a number if the name is taken, so that importing a file twice yields two separate lists. */
@@ -88,5 +91,6 @@ export function nextOpen(list: Doc[], current: Doc): Doc | undefined {
   return [...list.slice(i + 1), ...list.slice(0, i)].find((d) => !d.done);
 }
 
-export const listToJson = (list: Doc[]) => JSON.stringify(list.map(toData), null, 2);
+export const listToJson = (list: Doc[], concepts?: OwnConcept[]) =>
+  JSON.stringify(list.map((d) => toData(d, concepts)), null, 2);
 export const listToMinimalJson = (list: Doc[]) => JSON.stringify(list.map(minimalData), null, 2);

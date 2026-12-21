@@ -1,50 +1,30 @@
 import { useEffect, useState } from "react";
-import { browseUrl, type Hit, isUri, LANGUAGES, searchConcepts } from "./agrovoc";
+import { browseUrl, isUri } from "./agrovoc";
 import type { Concept } from "./annotations";
+import { LanguageSelect } from "./LanguageSelect";
+import type { OwnConcept } from "./ownConcepts";
+import { useConceptSearch } from "./useConceptSearch";
 
 interface Props {
   /** Marked text; replaces the query whenever `selectionKey` changes. */
   selectedText: string | null;
   selectionKey: string;
+  concepts: OwnConcept[];
   onLink: (concept: Concept) => void;
+  onCreate: (label: string, lang: string) => void;
 }
 
-type Result =
-  | { state: "idle" | "loading" }
-  | { state: "done"; hits: Hit[] }
-  | { state: "failed"; message: string };
-
 const LANG_KEY = "agrovoc-annotator.lang";
-const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
 
-export function ConceptSearch({ selectedText, selectionKey, onLink }: Props) {
+export function ConceptSearch({ selectedText, selectionKey, concepts, onLink, onCreate }: Props) {
   const [query, setQuery] = useState("");
   const [lang, setLang] = useState(() => localStorage.getItem(LANG_KEY) ?? "en");
-  const [result, setResult] = useState<Result>({ state: "idle" });
+  const { own, result } = useConceptSearch(query, lang, concepts);
+  const newLabel = isUri(query) ? "" : query.replace(/\*/g, "").trim();
 
   useEffect(() => {
     if (selectedText !== null) setQuery(selectedText.replace(/\s+/g, " "));
   }, [selectionKey]);
-
-  useEffect(() => {
-    if (!query.trim()) {
-      setResult({ state: "idle" });
-      return;
-    }
-    setResult({ state: "loading" });
-    const controller = new AbortController();
-    const show = (r: Result) => !controller.signal.aborted && setResult(r);
-    const timer = setTimeout(() => {
-      searchConcepts(query, lang, controller.signal).then(
-        (hits) => show({ state: "done", hits }),
-        (e: Error) => show({ state: "failed", message: e.message }),
-      );
-    }, 300);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [query, lang]);
 
   return (
     <section>
@@ -64,27 +44,40 @@ export function ConceptSearch({ selectedText, selectionKey, onLink }: Props) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <select
-          aria-label="Search language"
+        <LanguageSelect
+          label="Search language"
           value={lang}
-          onChange={(e) => {
-            setLang(e.target.value);
-            localStorage.setItem(LANG_KEY, e.target.value);
+          onChange={(l) => {
+            setLang(l);
+            localStorage.setItem(LANG_KEY, l);
           }}
-        >
-          {LANGUAGES.map((l) => (
-            <option key={l} value={l}>{languageNames.of(l)}</option>
-          ))}
-        </select>
+        />
       </div>
       <div className="results" aria-live="polite">
+        {own.length > 0 && (
+          <ul>
+            {own.map((c) => (
+              <li key={c.uri}>
+                <button
+                  className="hit"
+                  disabled={selectedText === null}
+                  onClick={() => onLink({ uri: c.uri, label: c.label, lang: c.lang })}
+                >
+                  <strong>{c.label}</strong> <span className="badge">Own concept</span>
+                  {c.broader.length > 0 && <small>Broader: {c.broader.map((b) => b.label).join(", ")}</small>}
+                  {c.description && <small>{c.description}</small>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         {result.state === "loading" && <p className="hint">Searching…</p>}
         {result.state === "failed" && <p className="error">Search failed: {result.message}</p>}
         {result.state === "done" && result.hits.length === 0 && (
           <p className="hint">
             {isUri(query)
               ? "No AGROVOC concept with this URI has a label in this language."
-              : "No concepts found. Try the singular or plural, a shorter term, or another language."}
+              : "Not found in AGROVOC. Try the singular or plural, a shorter term, or another language."}
           </p>
         )}
         {result.state === "done" && (
@@ -107,6 +100,11 @@ export function ConceptSearch({ selectedText, selectionKey, onLink }: Props) {
           </ul>
         )}
       </div>
+      <p>
+        <button onClick={() => onCreate(newLabel, lang)}>
+          {newLabel ? `Create own concept “${newLabel.length > 40 ? newLabel.slice(0, 40) + "…" : newLabel}”` : "Create own concept"}
+        </button>
+      </p>
     </section>
   );
 }
