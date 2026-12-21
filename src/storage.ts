@@ -22,13 +22,15 @@ export function parseDocs(json: string | null): Doc[] {
 export const loadDocs = () => parseDocs(localStorage.getItem(DOCS_KEY));
 export const saveDocs = (docs: Doc[]) => localStorage.setItem(DOCS_KEY, JSON.stringify(docs));
 
-export function toJson({ title, text, annotations }: Doc): string {
+export function toData({ sourceId, title, text, annotations, done }: Doc) {
   const withQuote = annotations.map((a) => ({ ...a, text: text.slice(a.start, a.end) }));
-  return JSON.stringify({ title, text, annotations: withQuote }, null, 2);
+  return { id: sourceId, title, text, done, annotations: withQuote };
 }
 
+export const toJson = (doc: Doc) => JSON.stringify(toData(doc), null, 2);
+
 /** One entry per concept and marked text, in order of first occurrence. Has no offsets, so it cannot be imported. */
-export function toMinimalJson({ id, text, annotations }: Doc): string {
+export function minimalData({ id, sourceId, text, annotations }: Doc) {
   const concepts = new Map<string, { uri: string; label: string; count: number; text: string }>();
   for (const a of [...annotations].sort(byPosition)) {
     const marked = text.slice(a.start, a.end);
@@ -37,12 +39,15 @@ export function toMinimalJson({ id, text, annotations }: Doc): string {
     if (entry) entry.count++;
     else concepts.set(key, { uri: a.concept.uri, label: a.concept.label, count: 1, text: marked });
   }
-  return JSON.stringify({ id, text, concepts: [...concepts.values()] }, null, 2);
+  return { id: sourceId ?? id, text, concepts: [...concepts.values()] };
 }
 
-/** Reads a file written by toJson. Throws if it is malformed or offsets do not fit the text. */
-export function fromJson(json: string): Doc {
-  const data = JSON.parse(json);
+export const toMinimalJson = (doc: Doc) => JSON.stringify(minimalData(doc), null, 2);
+
+export const fromJson = (json: string) => docFromData(JSON.parse(json));
+
+/** Reverses toData. Throws if the data is malformed or offsets do not fit the text. */
+export function docFromData(data: any): Doc {
   if (typeof data?.text !== "string" || !Array.isArray(data.annotations)) {
     throw new Error("not an AGROVOC Annotator export");
   }
@@ -64,5 +69,9 @@ export function fromJson(json: string): Doc {
       concept: { uri, label: String(label ?? uri), lang: String(lang ?? "") },
     };
   });
-  return newDoc(String(data.title ?? "Untitled"), data.text, annotations);
+  return {
+    ...newDoc(String(data.title ?? "Untitled"), data.text, annotations),
+    sourceId: data.id === undefined || data.id === null ? undefined : String(data.id),
+    done: data.done === true,
+  };
 }

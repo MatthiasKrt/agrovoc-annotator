@@ -41,6 +41,15 @@ header {
 }
 header select { max-width: 16rem; }
 .spacer { flex: 1; }
+.listbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.listbar progress { width: 8rem; accent-color: var(--accent); }
 main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 26rem; }
 article { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem; min-height: 0; }
 aside { border-left: 1px solid var(--line); background: var(--panel); padding: 1rem; overflow-y: auto; }

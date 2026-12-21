@@ -18,6 +18,7 @@ There is no linter.
 
 - `App.tsx` owns all state (documents, pending selection, active annotation) and saves the documents to `localStorage` on every change. It listens to `storage` events so that several open tabs do not overwrite each other.
 - `annotations.ts` holds the data model and the pure logic. `storage.ts` handles persistence and JSON import/export.
+- `lists.ts` imports and exports lists of texts. A list is not an entity of its own: its documents share a `list` name, and `ListBar.tsx` navigates between them. `sourceId` keeps the id from the imported file for exports; `id` is always generated.
 - `agrovoc.ts` calls the public Skosmos REST API of AGROVOC directly from the browser (it allows CORS). Search is by label prefix in one language; a query that is a URI is looked up as a concept instead.
 
 Annotations are standoff: offsets into the plain text, which is never modified by annotating. Consequences:

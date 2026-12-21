@@ -3,6 +3,8 @@ import { browseUrl } from "./agrovoc";
 import { AnnotatedText } from "./AnnotatedText";
 import { byPosition, type Concept, type Doc, remapAnnotations, type Span, toCsv } from "./annotations";
 import { ConceptSearch } from "./ConceptSearch";
+import { ListBar } from "./ListBar";
+import { decode, listToJson, listToMinimalJson, parseList, uniqueListName } from "./lists";
 import { DOCS_KEY, fromJson, loadDocs, newDoc, parseDocs, saveDocs, toJson, toMinimalJson } from "./storage";
 
 function download(name: string, type: string, content: string) {
@@ -14,6 +16,10 @@ function download(name: string, type: string, content: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+const docOption = (d: Doc) => (
+  <option key={d.id} value={d.id}>{(d.done ? "✓ " : "") + (d.title || "Untitled")}</option>
+);
+
 export function App() {
   const [docs, setDocs] = useState<Doc[]>(loadDocs);
   const [docId, setDocId] = useState(docs[0].id);
@@ -21,8 +27,12 @@ export function App() {
   const [pending, setPending] = useState<Span | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const listInput = useRef<HTMLInputElement>(null);
   const doc = docs.find((d) => d.id === docId) ?? docs[0];
+  const list = doc.list === undefined ? null : docs.filter((d) => d.list === doc.list);
+  const listNames = [...new Set(docs.flatMap((d) => d.list ?? []))];
 
   useEffect(() => {
     try {
@@ -57,12 +67,57 @@ export function App() {
     show(d);
   };
 
-  const remove = () => {
-    if (!confirm(`Delete “${doc.title}” and its annotations?`)) return;
-    const rest = docs.filter((d) => d.id !== doc.id);
+  const removeAll = (removed: Doc[]) => {
+    const position = docs.indexOf(removed[0]);
+    const rest = docs.filter((d) => !removed.includes(d));
     const next = rest.length > 0 ? rest : [newDoc()];
     setDocs(next);
-    show(next[0]);
+    show(next[Math.min(position, next.length - 1)]);
+  };
+
+  const remove = () => {
+    if (confirm(`Delete “${doc.title}” and its annotations?`)) removeAll([doc]);
+  };
+
+  const removeList = () => {
+    if (list && confirm(`Delete the list “${doc.list}” with ${list.length} texts and all their annotations?`)) {
+      removeAll(list);
+    }
+  };
+
+  /** Imports one .json or .csv file with many texts, or any number of text files with one text each. */
+  const importList = async (files: File[]) => {
+    setError(null);
+    setNotice(null);
+    const format = /\.(json|csv)$/i.exec(files[0].name)?.[1].toLowerCase() as "json" | "csv" | undefined;
+    try {
+      if (files.length > 1 && files.some((f) => /\.(json|csv)$/i.test(f.name))) {
+        throw new Error("choose either one JSON or CSV file, or only text files");
+      }
+      const contents = await Promise.all(files.map(async (f) => decode(await f.arrayBuffer())));
+      const { docs: added, skipped } = format
+        ? parseList(contents[0], format)
+        : parseList(
+            JSON.stringify(files.map((f, i) => ({ id: f.name, title: f.name.replace(/\.[^.]+$/, ""), text: contents[i] }))),
+            "json",
+          );
+      const stored = loadDocs();
+      const name = uniqueListName(format ? files[0].name.replace(/\.[^.]+$/, "") : "Text files", stored);
+      const docsInList = added.map((d) => ({ ...d, list: name }));
+      try {
+        saveDocs([...stored, ...docsInList]);
+      } catch {
+        throw new Error("it does not fit into the browser storage. Split it, or delete finished lists first");
+      }
+      setDocs((all) => [...all, ...docsInList]);
+      show(docsInList.find((d) => !d.done) ?? docsInList[0]);
+      setNotice(
+        `Imported ${added.length} text${added.length === 1 ? "" : "s"} as “${name}”.` +
+          (skipped > 0 ? ` Skipped ${skipped} without text.` : ""),
+      );
+    } catch (e) {
+      setError(`Could not import the list: ${(e as Error).message}`);
+    }
   };
 
   const openFile = async (file: File) => {
@@ -98,12 +153,14 @@ export function App() {
       <header>
         <h1>AGROVOC Annotator</h1>
         <select aria-label="Document" value={doc.id} onChange={(e) => show(docs.find((d) => d.id === e.target.value)!)}>
-          {docs.map((d) => (
-            <option key={d.id} value={d.id}>{d.title || "Untitled"}</option>
+          {docs.filter((d) => d.list === undefined).map(docOption)}
+          {listNames.map((name) => (
+            <optgroup key={name} label={name}>{docs.filter((d) => d.list === name).map(docOption)}</optgroup>
           ))}
         </select>
         <button onClick={() => add(newDoc())}>New</button>
         <button onClick={() => fileInput.current?.click()}>Open file…</button>
+        <button onClick={() => listInput.current?.click()}>Import list…</button>
         <button onClick={remove}>Delete</button>
         <span className="spacer" />
         <button onClick={() => download(`${doc.title}.json`, "application/json", toJson(doc))}>Export JSON</button>
@@ -123,11 +180,40 @@ export function App() {
             e.target.value = "";
           }}
         />
+        <input
+          ref={listInput}
+          type="file"
+          aria-label="List files"
+          accept=".json,.csv,.txt,.md"
+          multiple
+          hidden
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])];
+            if (files.length > 0) void importList(files);
+            e.target.value = "";
+          }}
+        />
       </header>
       {error && (
         <p className="error banner" role="alert">
           {error} <button onClick={() => setError(null)}>Dismiss</button>
         </p>
+      )}
+      {notice && (
+        <p className="banner" role="status">
+          {notice} <button onClick={() => setNotice(null)}>Dismiss</button>
+        </p>
+      )}
+      {list && (
+        <ListBar
+          list={list}
+          current={doc}
+          onShow={show}
+          onDone={(done) => update((d) => ({ ...d, done }))}
+          onExport={() => download(`${doc.list}.json`, "application/json", listToJson(list))}
+          onExportMinimal={() => download(`${doc.list}.minimal.json`, "application/json", listToMinimalJson(list))}
+          onDelete={removeList}
+        />
       )}
       <main>
         <article>
@@ -161,6 +247,7 @@ export function App() {
             />
           ) : (
             <AnnotatedText
+              key={doc.id}
               text={doc.text}
               annotations={doc.annotations}
               pending={pending}

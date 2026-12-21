@@ -20,6 +20,12 @@ export interface Doc {
   title: string;
   text: string;
   annotations: Annotation[];
+  /** Id given in the imported file. Not necessarily unique, so `id` identifies the document in the app. */
+  sourceId?: string;
+  /** Name of the imported list the document belongs to. */
+  list?: string;
+  /** Marked as finished while working through a list. */
+  done?: boolean;
 }
 
 export interface Segment extends Span {
