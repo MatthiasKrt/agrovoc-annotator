@@ -41,6 +41,22 @@ header {
 }
 header select { max-width: 16rem; }
 .spacer { flex: 1; }
+.ui-language { position: relative; }
+.ui-language button { display: flex; gap: 0.4rem; align-items: center; width: 100%; white-space: nowrap; }
+.ui-language img { width: 1.5rem; height: 0.95rem; object-fit: cover; border: 1px solid var(--line); border-radius: 2px; }
+.ui-language ul {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  min-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
+}
+.ui-language li button { border-color: transparent; }
+.ui-language [aria-current="true"] { background: var(--annotated); }
 .listbar {
   display: flex;
   flex-wrap: wrap;

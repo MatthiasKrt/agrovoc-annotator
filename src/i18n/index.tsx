@@ -1,10 +1,13 @@
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { de } from "./de";
 import { en, type Messages } from "./en";
+import flagDe from "./flags/de.svg";
+import flagEn from "./flags/en.svg";
 
-/** To add a language, create its file and list it here. */
+/** To add a language, create its file and flag and list both here. */
 export const UI_LANGUAGES = { de, en } satisfies Record<string, Messages>;
 export type UiLanguage = keyof typeof UI_LANGUAGES;
+export const FLAGS: Record<UiLanguage, string> = { de: flagDe, en: flagEn };
 
 const KEY = "agrovoc-annotator.uiLang";
 const AGROVOC_KEY = "agrovoc-annotator.lang";

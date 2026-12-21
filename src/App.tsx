@@ -4,7 +4,7 @@ import { AnnotatedText } from "./AnnotatedText";
 import { byPosition, type Concept, type Doc, remapAnnotations, type Span, toCsv } from "./annotations";
 import { ConceptForm } from "./ConceptForm";
 import { ConceptSearch } from "./ConceptSearch";
-import { UI_LANGUAGES, type UiLanguage, useI18n } from "./i18n";
+import { useI18n } from "./i18n";
 import { AppError, reasonFor, type Translatable } from "./i18n/errors";
 import { ListBar } from "./ListBar";
 import { decode, listToJson, listToMinimalJson, parseList, uniqueListName } from "./lists";
@@ -24,6 +24,7 @@ import {
   saveConcepts,
 } from "./ownConcepts";
 import { DOCS_KEY, fromJson, loadDocs, newDoc, parseDocs, saveDocs, toJson, toMinimalJson } from "./storage";
+import { UiLanguageMenu } from "./UiLanguageMenu";
 
 function download(name: string, type: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -35,7 +36,7 @@ function download(name: string, type: string, content: string) {
 }
 
 export function App() {
-  const { t, uiLang, setUiLang } = useI18n();
+  const { t, uiLang } = useI18n();
   const [docs, setDocs] = useState<Doc[]>(loadDocs);
   const [concepts, setConcepts] = useState<OwnConcept[]>(loadConcepts);
   /** The own concept open in the form, new or existing. */
@@ -224,11 +225,7 @@ export function App() {
         </button>
         {/* The byte order mark makes Excel read the file as UTF-8. */}
         <button onClick={() => download(`${title}.csv`, "text/csv", "﻿" + toCsv(doc))}>{t.exportCsv}</button>
-        <select aria-label={t.uiLanguage} value={uiLang} onChange={(e) => setUiLang(e.target.value as UiLanguage)}>
-          {Object.entries(UI_LANGUAGES).map(([code, messages]) => (
-            <option key={code} value={code} lang={code}>{messages.languageName}</option>
-          ))}
-        </select>
+        <UiLanguageMenu />
         <input
           ref={fileInput}
           type="file"

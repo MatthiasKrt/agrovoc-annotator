@@ -17,7 +17,7 @@ Then open the address shown in the terminal, normally http://localhost:5173.
 
 The interface is available in German and English. It starts in the language of the browser, and the selector at the top right changes it. This also changes the language of the AGROVOC search, which you can then set to any other AGROVOC language next to the search field. This guide uses the English button names.
 
-All texts of the interface are in `src/i18n/`, one file per language. To add a language, copy `en.ts`, translate it and list it in `index.tsx`.
+All texts of the interface are in `src/i18n/`, one file per language. To add a language, copy `en.ts`, translate it, add a flag to `flags/`, and list both in `index.tsx`.
 
 ## Usage
 
