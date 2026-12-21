@@ -1,4 +1,5 @@
 import type { Doc } from "./annotations";
+import { useI18n } from "./i18n";
 import { nextOpen } from "./lists";
 
 interface Props {
@@ -12,18 +13,19 @@ interface Props {
 }
 
 export function ListBar({ list, current, onShow, onDone, onExport, onExportMinimal, onDelete }: Props) {
+  const { t } = useI18n();
   const index = list.findIndex((d) => d.id === current.id);
   const done = list.filter((d) => d.done).length;
   const next = nextOpen(list, current);
 
   return (
-    <nav className="listbar" aria-label="List">
+    <nav className="listbar" aria-label={t.list}>
       <strong>{current.list}</strong>
-      <button disabled={index === 0} onClick={() => onShow(list[index - 1])}>Previous</button>
-      <span>{index + 1} of {list.length}</span>
-      <button disabled={index === list.length - 1} onClick={() => onShow(list[index + 1])}>Next</button>
+      <button disabled={index === 0} onClick={() => onShow(list[index - 1])}>{t.previous}</button>
+      <span>{t.position(index + 1, list.length)}</span>
+      <button disabled={index === list.length - 1} onClick={() => onShow(list[index + 1])}>{t.next}</button>
       {current.done ? (
-        <button onClick={() => onDone(false)}>Reopen</button>
+        <button onClick={() => onDone(false)}>{t.reopen}</button>
       ) : (
         <button
           className="primary"
@@ -32,15 +34,15 @@ export function ListBar({ list, current, onShow, onDone, onExport, onExportMinim
             if (next) onShow(next);
           }}
         >
-          {next ? "Done, next" : "Done"}
+          {next ? t.doneNext : t.done}
         </button>
       )}
-      <progress value={done} max={list.length} aria-label="Finished texts" />
-      <span>{done === list.length ? "All done" : `${done} done`}</span>
+      <progress value={done} max={list.length} aria-label={t.finishedTexts} />
+      <span>{t.progress(done, list.length)}</span>
       <span className="spacer" />
-      <button onClick={onExport}>Export list</button>
-      <button onClick={onExportMinimal}>Export list (minimal)</button>
-      <button onClick={onDelete}>Delete list</button>
+      <button onClick={onExport}>{t.exportList}</button>
+      <button onClick={onExportMinimal}>{t.exportListMinimal}</button>
+      <button onClick={onDelete}>{t.deleteList}</button>
     </nav>
   );
 }
