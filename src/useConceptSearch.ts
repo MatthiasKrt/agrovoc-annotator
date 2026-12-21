@@ -5,7 +5,7 @@ import { type OwnConcept, searchOwn } from "./ownConcepts";
 export type Result =
   | { state: "idle" | "loading" }
   | { state: "done"; hits: Hit[] }
-  | { state: "failed"; message: string };
+  | { state: "failed"; error: unknown };
 
 /** Searches the own concepts immediately, in all languages, and AGROVOC after a short pause in typing. */
 export function useConceptSearch(query: string, lang: string, concepts: OwnConcept[]) {
@@ -23,7 +23,7 @@ export function useConceptSearch(query: string, lang: string, concepts: OwnConce
     const timer = setTimeout(() => {
       searchConcepts(query, lang, controller.signal).then(
         (hits) => show({ state: "done", hits }),
-        (e: Error) => show({ state: "failed", message: e.message }),
+        (error: unknown) => show({ state: "failed", error }),
       );
     }, 300);
     return () => {

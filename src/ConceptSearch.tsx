@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { browseUrl, isUri } from "./agrovoc";
 import type { Concept } from "./annotations";
+import { useI18n } from "./i18n";
+import { reasonFor } from "./i18n/errors";
 import { LanguageSelect } from "./LanguageSelect";
 import type { OwnConcept } from "./ownConcepts";
 import { useConceptSearch } from "./useConceptSearch";
@@ -14,12 +16,10 @@ interface Props {
   onCreate: (label: string, lang: string) => void;
 }
 
-const LANG_KEY = "agrovoc-annotator.lang";
-
 export function ConceptSearch({ selectedText, selectionKey, concepts, onLink, onCreate }: Props) {
+  const { t, uiLang, agrovocLang, setAgrovocLang } = useI18n();
   const [query, setQuery] = useState("");
-  const [lang, setLang] = useState(() => localStorage.getItem(LANG_KEY) ?? "en");
-  const { own, result } = useConceptSearch(query, lang, concepts);
+  const { own, result } = useConceptSearch(query, agrovocLang, concepts);
   const newLabel = isUri(query) ? "" : query.replace(/\*/g, "").trim();
 
   useEffect(() => {
@@ -28,30 +28,23 @@ export function ConceptSearch({ selectedText, selectionKey, concepts, onLink, on
 
   return (
     <section>
-      <h2>Search AGROVOC</h2>
+      <h2>{t.searchAgrovoc}</h2>
       <p className="target">
         {selectedText !== null ? (
-          <>Link <mark className="pending">{selectedText}</mark> to:</>
+          <>{t.linkTo[0]}<mark className="pending">{selectedText}</mark>{t.linkTo[1]}</>
         ) : (
-          "Mark text to link it to a concept."
+          t.markText
         )}
       </p>
       <div className="row">
         <input
           type="search"
-          aria-label="Search AGROVOC"
-          placeholder="Term or concept URI"
+          aria-label={t.searchAgrovoc}
+          placeholder={t.searchPlaceholder}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <LanguageSelect
-          label="Search language"
-          value={lang}
-          onChange={(l) => {
-            setLang(l);
-            localStorage.setItem(LANG_KEY, l);
-          }}
-        />
+        <LanguageSelect label={t.searchLanguage} value={agrovocLang} onChange={setAgrovocLang} />
       </div>
       <div className="results" aria-live="polite">
         {own.length > 0 && (
@@ -63,21 +56,19 @@ export function ConceptSearch({ selectedText, selectionKey, concepts, onLink, on
                   disabled={selectedText === null}
                   onClick={() => onLink({ uri: c.uri, label: c.label, lang: c.lang })}
                 >
-                  <strong>{c.label}</strong> <span className="badge">Own concept</span>
-                  {c.broader.length > 0 && <small>Broader: {c.broader.map((b) => b.label).join(", ")}</small>}
+                  <strong>{c.label}</strong> <span className="badge">{t.ownConcept}</span>
+                  {c.broader.length > 0 && <small>{t.broader(c.broader.map((b) => b.label).join(", "))}</small>}
                   {c.description && <small>{c.description}</small>}
                 </button>
               </li>
             ))}
           </ul>
         )}
-        {result.state === "loading" && <p className="hint">Searching…</p>}
-        {result.state === "failed" && <p className="error">Search failed: {result.message}</p>}
+        {result.state === "loading" && <p className="hint">{t.searching}</p>}
+        {result.state === "failed" && <p className="error">{t.searchFailed(reasonFor(result.error, t))}</p>}
         {result.state === "done" && result.hits.length === 0 && (
           <p className="hint">
-            {isUri(query)
-              ? "No AGROVOC concept with this URI has a label in this language."
-              : "Not found in AGROVOC. Try the singular or plural, a shorter term, or another language."}
+            {isUri(query) ? t.uriNotFound : t.termNotFound}
           </p>
         )}
         {result.state === "done" && (
@@ -90,19 +81,21 @@ export function ConceptSearch({ selectedText, selectionKey, concepts, onLink, on
                   onClick={() => onLink({ uri: h.uri, label: h.label, lang: h.lang })}
                 >
                   <strong>{h.label}</strong>
-                  {h.altLabel && <span> (matched “{h.altLabel}”)</span>}
-                  {h.broader.length > 0 && <small>Broader: {h.broader.join(", ")}</small>}
+                  {h.altLabel && <span> {t.matched(h.altLabel)}</span>}
+                  {h.broader.length > 0 && <small>{t.broader(h.broader.join(", "))}</small>}
                   <small className="uri">{h.uri}</small>
                 </button>
-                <a href={browseUrl(h)} target="_blank" rel="noreferrer" title="Open in AGROVOC">↗</a>
+                <a href={browseUrl(h, uiLang)} target="_blank" rel="noreferrer" title={t.openInAgrovoc}>↗</a>
               </li>
             ))}
           </ul>
         )}
       </div>
       <p>
-        <button onClick={() => onCreate(newLabel, lang)}>
-          {newLabel ? `Create own concept “${newLabel.length > 40 ? newLabel.slice(0, 40) + "…" : newLabel}”` : "Create own concept"}
+        <button onClick={() => onCreate(newLabel, agrovocLang)}>
+          {newLabel
+            ? t.createOwnConceptFor(newLabel.length > 40 ? newLabel.slice(0, 40) + "…" : newLabel)
+            : t.createOwnConcept}
         </button>
       </p>
     </section>

@@ -1,4 +1,5 @@
 import { type Annotation, byPosition, type Doc } from "./annotations";
+import { AppError } from "./i18n/errors";
 import { isConceptUri, type OwnConcept, usedConcepts } from "./ownConcepts";
 
 export const DOCS_KEY = "agrovoc-annotator.docs";
@@ -6,7 +7,7 @@ export const DOCS_KEY = "agrovoc-annotator.docs";
 // Textareas normalise line breaks to \n, so the stored text must use \n too or offsets would shift.
 const normalize = (text: string) => text.replace(/\r\n?/g, "\n");
 
-export function newDoc(title = "Untitled", text = "", annotations: Annotation[] = []): Doc {
+export function newDoc(title = "", text = "", annotations: Annotation[] = []): Doc {
   return { id: crypto.randomUUID(), title, text: normalize(text), annotations };
 }
 
@@ -53,7 +54,7 @@ export const fromJson = (json: string) => docFromData(JSON.parse(json));
 /** Reverses toData. Throws if the data is malformed or offsets do not fit the text. */
 export function docFromData(data: any): Doc {
   if (typeof data?.text !== "string" || !Array.isArray(data.annotations)) {
-    throw new Error("not an AGROVOC Annotator export");
+    throw new AppError((r) => r.notAnExport);
   }
   const offset = (o: number) => normalize(data.text.slice(0, o)).length;
   const annotations = data.annotations.map((a: any): Annotation => {
@@ -64,7 +65,7 @@ export function docFromData(data: any): Doc {
       a.start < a.end &&
       a.end <= data.text.length &&
       isConceptUri(a.concept?.uri);
-    if (!valid) throw new Error("the file contains an invalid annotation");
+    if (!valid) throw new AppError((r) => r.invalidAnnotation);
     const { uri, label, lang } = a.concept;
     return {
       id: crypto.randomUUID(),
@@ -74,7 +75,7 @@ export function docFromData(data: any): Doc {
     };
   });
   return {
-    ...newDoc(String(data.title ?? "Untitled"), data.text, annotations),
+    ...newDoc(String(data.title ?? ""), data.text, annotations),
     sourceId: data.id === undefined || data.id === null ? undefined : String(data.id),
     done: data.done === true,
   };

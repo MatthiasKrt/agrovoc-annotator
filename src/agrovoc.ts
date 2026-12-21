@@ -1,4 +1,5 @@
 import type { Concept } from "./annotations";
+import { AppError } from "./i18n/errors";
 
 // Public Skosmos REST API; it sends permissive CORS headers, so no proxy is needed.
 const API = "https://agrovoc.fao.org/browse/rest/v1/agrovoc";
@@ -18,13 +19,16 @@ export interface Hit extends Concept {
 
 export const isUri = (query: string) => /^https?:\/\//.test(query.trim());
 
-export const browseUrl = (c: Concept) =>
-  `https://agrovoc.fao.org/browse/agrovoc/en/page/?uri=${encodeURIComponent(c.uri)}`;
+/** The site itself is not available in German, but `clang` sets the language of the concept data. */
+export const browseUrl = (c: Concept, contentLang: string) =>
+  `https://agrovoc.fao.org/browse/agrovoc/en/page/?uri=${encodeURIComponent(c.uri)}&clang=${contentLang}`;
 
 async function get(path: string, params: Record<string, string>, signal: AbortSignal) {
-  const res = await fetch(`${API}/${path}?${new URLSearchParams(params)}`, { signal });
+  const res = await fetch(`${API}/${path}?${new URLSearchParams(params)}`, { signal }).catch(() => {
+    throw new AppError((r) => r.network);
+  });
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`AGROVOC answered with status ${res.status}`);
+  if (!res.ok) throw new AppError((r) => r.status(res.status));
   return res.json();
 }
 

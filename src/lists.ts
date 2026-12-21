@@ -1,4 +1,5 @@
 import type { Doc } from "./annotations";
+import { AppError } from "./i18n/errors";
 import { conceptsFromData, type OwnConcept } from "./ownConcepts";
 import { docFromData, minimalData, newDoc, toData } from "./storage";
 
@@ -43,7 +44,7 @@ export function parseCsv(csv: string, delimiter: string): string[][] {
     } else if (c === "\n") endRow();
     else if (c !== "\r") cell += c;
   }
-  if (quoted) throw new Error("a quoted CSV cell is never closed");
+  if (quoted) throw new AppError((r) => r.unclosedQuote);
   endRow();
   return rows;
 }
@@ -54,13 +55,13 @@ function csvItems(csv: string): unknown[] {
   const delimiter = [",", ";", "\t"].reduce((best, d) => (count(d) > count(best) ? d : best));
   const [header = [], ...rows] = parseCsv(csv, delimiter);
   const names = header.map((h) => h.trim().toLowerCase());
-  if (!names.includes("text")) throw new Error("the first row must name a column “text”");
+  if (!names.includes("text")) throw new AppError((r) => r.noTextColumn);
   return rows.map((r) => Object.fromEntries(names.map((name, i) => [name, r[i] ?? ""])));
 }
 
 function toDoc(item: any, position: number): Doc | null {
   const data = typeof item === "string" ? { text: item } : item;
-  if (typeof data?.text !== "string") throw new Error(`entry ${position} has no “text”`);
+  if (typeof data?.text !== "string") throw new AppError((r) => r.noTextInEntry(position));
   if (!data.text.trim()) return null;
   const id = data.id === undefined || data.id === null || data.id === "" ? undefined : String(data.id);
   const title = String(data.title || id || data.text.trim().replace(/\s+/g, " ").slice(0, 40));
@@ -71,9 +72,9 @@ function toDoc(item: any, position: number): Doc | null {
 /** Reads a list from the content of a .json or .csv file. */
 export function parseList(content: string, format: "json" | "csv"): ImportedList {
   const items = format === "csv" ? csvItems(content) : JSON.parse(content);
-  if (!Array.isArray(items)) throw new Error("the file does not contain a JSON array");
+  if (!Array.isArray(items)) throw new AppError((r) => r.notAnArray);
   const docs = items.map((item, i) => toDoc(item, i + 1)).filter((d) => d !== null);
-  if (docs.length === 0) throw new Error("the list contains no texts");
+  if (docs.length === 0) throw new AppError((r) => r.emptyList);
   return { docs, concepts: items.flatMap(conceptsFromData), skipped: items.length - docs.length };
 }
 

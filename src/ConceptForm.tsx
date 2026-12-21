@@ -1,11 +1,14 @@
 import { useState } from "react";
 import type { Concept } from "./annotations";
+import { useI18n } from "./i18n";
+import { reasonFor } from "./i18n/errors";
 import { LanguageSelect } from "./LanguageSelect";
 import { isOwn, type OwnConcept } from "./ownConcepts";
 import { useConceptSearch } from "./useConceptSearch";
 
 interface PickerProps {
   legend: string;
+  searchLabel: string;
   hint: string;
   lang: string;
   concepts: OwnConcept[];
@@ -15,7 +18,8 @@ interface PickerProps {
   onChange: (value: Concept[]) => void;
 }
 
-function RelationPicker({ legend, hint, lang, concepts, excluded, value, onChange }: PickerProps) {
+function RelationPicker({ legend, searchLabel, hint, lang, concepts, excluded, value, onChange }: PickerProps) {
+  const { t } = useI18n();
   const [query, setQuery] = useState("");
   const { own, result } = useConceptSearch(query, lang, concepts);
   const agrovoc = result.state === "done" ? result.hits : [];
@@ -33,7 +37,7 @@ function RelationPicker({ legend, hint, lang, concepts, excluded, value, onChang
               {c.label}
               <button
                 type="button"
-                aria-label={`Remove ${c.label}`}
+                aria-label={t.removeRelation(c.label)}
                 onClick={() => onChange(value.filter((v) => v.uri !== c.uri))}
               >
                 ✕
@@ -44,16 +48,16 @@ function RelationPicker({ legend, hint, lang, concepts, excluded, value, onChang
       )}
       <input
         type="search"
-        aria-label={`Search ${legend.toLowerCase()}`}
-        placeholder="Search AGROVOC and own concepts"
+        aria-label={searchLabel}
+        placeholder={t.relationPlaceholder}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         // Enter would otherwise save the unfinished form.
         onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
       />
-      {result.state === "loading" && <p className="hint">Searching…</p>}
-      {result.state === "failed" && <p className="error">Search failed: {result.message}</p>}
-      {result.state === "done" && choices.length === 0 && <p className="hint">No concepts to add.</p>}
+      {result.state === "loading" && <p className="hint">{t.searching}</p>}
+      {result.state === "failed" && <p className="error">{t.searchFailed(reasonFor(result.error, t))}</p>}
+      {result.state === "done" && choices.length === 0 && <p className="hint">{t.noConceptsToAdd}</p>}
       {choices.length > 0 && (
         <ul className="choices">
           {choices.map((c) => (
@@ -66,9 +70,9 @@ function RelationPicker({ legend, hint, lang, concepts, excluded, value, onChang
                   setQuery("");
                 }}
               >
-                <strong>{c.label}</strong> {isOwn(c) && <span className="badge">Own concept</span>}
+                <strong>{c.label}</strong> {isOwn(c) && <span className="badge">{t.ownConcept}</span>}
                 {c.broader.length > 0 && (
-                  <small>Broader: {c.broader.map((b) => (typeof b === "string" ? b : b.label)).join(", ")}</small>
+                  <small>{t.broader(c.broader.map((b) => (typeof b === "string" ? b : b.label)).join(", "))}</small>
                 )}
               </button>
             </li>
@@ -89,6 +93,7 @@ interface Props {
 }
 
 export function ConceptForm({ initial, concepts, selectedText, onSave, onCancel }: Props) {
+  const { t } = useI18n();
   const [concept, setConcept] = useState(initial);
   const isNew = !concepts.some((c) => c.uri === initial.uri);
   const label = concept.label.trim().replace(/\s+/g, " ");
@@ -105,17 +110,17 @@ export function ConceptForm({ initial, concepts, selectedText, onSave, onCancel 
   return (
     <form
       className="concept-form"
-      aria-label="Own concept"
+      aria-label={t.ownConcept}
       onSubmit={(e) => {
         e.preventDefault();
         if (label && !duplicate) onSave({ ...concept, label, description: concept.description.trim() });
       }}
     >
-      <h2>{isNew ? "Create own concept" : "Edit own concept"}</h2>
+      <h2>{isNew ? t.createOwnConcept : t.editOwnConcept}</h2>
       {isNew && selectedText !== null && (
-        <p className="target">For <mark className="pending">{selectedText}</mark></p>
+        <p className="target">{t.conceptFor[0]}<mark className="pending">{selectedText}</mark>{t.conceptFor[1]}</p>
       )}
-      <label htmlFor="concept-label">Label</label>
+      <label htmlFor="concept-label">{t.label}</label>
       <div className="row">
         <input
           id="concept-label"
@@ -124,10 +129,10 @@ export function ConceptForm({ initial, concepts, selectedText, onSave, onCancel 
           value={concept.label}
           onChange={(e) => change({ label: e.target.value })}
         />
-        <LanguageSelect label="Label language" value={concept.lang} onChange={(lang) => change({ lang })} />
+        <LanguageSelect label={t.labelLanguage} value={concept.lang} onChange={(lang) => change({ lang })} />
       </div>
-      {duplicate && <p className="error">You already have an own concept with this label.</p>}
-      <label htmlFor="concept-description">Description <small className="hint">optional</small></label>
+      {duplicate && <p className="error">{t.duplicateLabel}</p>}
+      <label htmlFor="concept-description">{t.description} <small className="hint">{t.optional}</small></label>
       <textarea
         id="concept-description"
         rows={3}
@@ -136,23 +141,25 @@ export function ConceptForm({ initial, concepts, selectedText, onSave, onCancel 
       />
       <RelationPicker
         {...picker}
-        legend="Broader concepts"
-        hint="more general, optional"
+        legend={t.broaderConcepts}
+        searchLabel={t.searchBroader}
+        hint={t.broaderHint}
         value={concept.broader}
         onChange={(broader) => change({ broader })}
       />
       <RelationPicker
         {...picker}
-        legend="Narrower concepts"
-        hint="more specific, optional"
+        legend={t.narrowerConcepts}
+        searchLabel={t.searchNarrower}
+        hint={t.narrowerHint}
         value={concept.narrower}
         onChange={(narrower) => change({ narrower })}
       />
       <div className="row">
         <button className="primary" disabled={!label || duplicate}>
-          {!isNew ? "Save" : selectedText !== null ? "Create and link" : "Create"}
+          {!isNew ? t.save : selectedText !== null ? t.createAndLink : t.create}
         </button>
-        <button type="button" onClick={onCancel}>Cancel</button>
+        <button type="button" onClick={onCancel}>{t.cancel}</button>
       </div>
     </form>
   );

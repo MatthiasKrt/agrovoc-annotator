@@ -1,4 +1,5 @@
 import type { Annotation, Concept, Doc } from "./annotations";
+import { AppError } from "./i18n/errors";
 
 /** A concept the user created because AGROVOC lacks it. Relations may point to AGROVOC or own concepts. */
 export interface OwnConcept extends Concept {
@@ -92,12 +93,12 @@ export function usedConcepts(doc: Doc, concepts: OwnConcept[]): OwnConcept[] {
 export function conceptsFromData(data: any): OwnConcept[] {
   if (!Array.isArray(data?.ownConcepts)) return [];
   const toConcept = (c: any): Concept => {
-    if (!isConceptUri(c?.uri) || typeof c.label !== "string") throw new Error("the file contains an invalid own concept");
+    if (!isConceptUri(c?.uri) || typeof c.label !== "string") throw new AppError((r) => r.invalidOwnConcept);
     return { uri: c.uri, label: c.label, lang: String(c.lang ?? "") };
   };
   return data.ownConcepts.map((c: any) => {
     const concept = toConcept(c);
-    if (!isOwn(concept)) throw new Error("the file contains an invalid own concept");
+    if (!isOwn(concept)) throw new AppError((r) => r.invalidOwnConcept);
     return {
       ...concept,
       description: String(c.description ?? ""),
